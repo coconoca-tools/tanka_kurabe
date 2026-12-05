@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b7a6b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="単価くらべ">
+<title>トイレットペーパー単価くらべ</title>
+<style>
+:root{
+  --bg:#f3f7f8; --surface:#ffffff; --ink:#14313b; --sub:#5d7580; --line:#d5e1e5;
+  --accent:#0b7a6b; --accent-bg:#d9f1ec; --warn:#b4421f;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1b20; --surface:#172830; --ink:#e6f1f3; --sub:#8fa8b1; --line:#2a414a;
+    --accent:#4fd1bb; --accent-bg:#14403a; --warn:#f08a62;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1b20; --surface:#172830; --ink:#e6f1f3; --sub:#8fa8b1; --line:#2a414a;
+  --accent:#4fd1bb; --accent-bg:#14403a; --warn:#f08a62;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,system-ui,sans-serif;
+  line-height:1.6;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.35rem;margin:0 0 4px;letter-spacing:.02em}
+.lead{margin:0 0 20px;color:var(--sub);font-size:.9rem}
+h2{font-size:1rem;margin:28px 0 10px}
+.rank{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rank-empty{padding:18px 16px;color:var(--sub);font-size:.9rem}
+.rank-row{display:grid;grid-template-columns:2.2rem 1fr auto;gap:10px;align-items:center;
+  padding:12px 16px;border-top:1px solid var(--line)}
+.rank-row:first-child{border-top:0}
+.rank-row.best{background:var(--accent-bg)}
+.pos{font-weight:700;font-size:1.1rem;color:var(--sub);text-align:center}
+.best .pos{color:var(--accent)}
+.rname{font-weight:600;overflow-wrap:anywhere}
+.rmeta{font-size:.78rem;color:var(--sub)}
+.rprice{text-align:right;font-variant-numeric:tabular-nums}
+.rprice b{font-size:1.2rem}
+.badge{display:inline-block;font-size:.72rem;font-weight:700;color:#fff;background:var(--accent);
+  border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .badge{color:#06201b}}
+:root[data-theme="dark"] .badge{color:#06201b}
+.diff{font-size:.78rem;color:var(--warn)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card-top{display:flex;gap:8px;margin-bottom:10px}
+label{display:block;font-size:.76rem;color:var(--sub);margin-bottom:2px}
+input,select{width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);
+  border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.preset{margin-bottom:10px}
+.del{flex:none;align-self:flex-end;min-height:44px;padding:0 12px;font:inherit;font-size:.85rem;
+  color:var(--sub);background:transparent;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.add{width:100%;min-height:48px;font:inherit;font-weight:600;color:var(--accent);background:transparent;
+  border:1.5px dashed var(--accent);border-radius:12px;cursor:pointer}
+.shop{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.shop a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:99px;font-size:.85rem;font-weight:600;color:var(--accent);background:var(--surface);border:1.5px solid var(--accent);text-decoration:none}
+.shop small{font-size:.72rem;color:var(--sub)}
+.note{margin-top:22px;font-size:.78rem;color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+  <h1>トイレットペーパー単価くらべ</h1>
+  <p class="lead">棚の商品を入力すると、安い順に並びます。シングル・ダブルは自動でそろえて比べます。</p>
+
+  <h2>安い順</h2>
+  <div class="rank" id="rank" aria-live="polite"></div>
+
+  <h2>商品を入力</h2>
+  <div id="items"></div>
+  <button class="add" id="add" type="button">商品を追加</button>
+
+  <p class="note">100mあたりの価格は、ダブルを2倍の長さとして数えたシングル換算です。価格は税込みでそろえて入力してください。リストの仕様は一例で、パックによってロール数や長さが違うことがあります。棚の表記も確認してください。</p>
+  <p class="note">ホーム画面に追加すると、アプリのように開けます（iPhoneはSafariの共有ボタンから「ホーム画面に追加」）。</p>
+</main>
+
+<script>
+(function(){
+  var KEY = "tp-compare-v1";
+  var items = [];
+  var nextId = 1;
+
+  function blank(){ return {id:nextId++, name:"", price:"", rolls:"", len:"", ply:"2"}; }
+
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(raw){
+        var data = JSON.parse(raw);
+        if(Array.isArray(data) && data.length){
+          items = data;
+          nextId = items.reduce(function(m,i){ return Math.max(m,i.id); },0) + 1;
+          return;
+        }
+      }
+    }catch(e){}
+    items = [blank(), blank()];
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(items)); }catch(e){}
+  }
+
+  function esc(s){
+    return String(s).replace(/[&<>"]/g,function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];
+    });
+  }
+
+  // [メーカー, 商品名, ロール数, 1ロールの長さ(m), 重ね(1=シングル,2=ダブル)]
+  var PRESETS = [
+    ["エリエール","30m ダブル 12ロール",12,30,2],
+    ["エリエール","55m シングル 12ロール",12,55,1],
+    ["エリエール","シャワートイレ吸水力2倍 12ロール",12,25,2],
+    ["エリエール","消臭プラス 12ロール",12,25,2],
+    ["エリエール","イーナ 3.2倍巻 8ロール",8,80,2],
+    ["エリエール","イーナ 3.2倍巻 4ロール",4,75,2],
+    ["スコッティ","フラワーパック 12ロール",12,25,2],
+    ["スコッティ","フラワーパック 3倍長持ち 4ロール",4,75,2],
+    ["スコッティ","フラワーパック 3倍長持ち 12ロール",12,75,2],
+    ["ネピア","ネピネピ 1.5倍巻 ダブル 8ロール",8,37.5,2],
+    ["ネピア","ネピネピ 1.5倍巻 シングル 8ロール",8,75,1],
+    ["その他","丸富製紙 アロマの時間 12ロール",12,25,2],
+    ["その他","Amazonブランド 2倍巻 12ロール",12,50,2]
+  ];
+  function presetOptions(){
+    var out = '<option value="">選択しない（手入力）</option>', g = "";
+    PRESETS.forEach(function(p, i){
+      if(p[0] !== g){ if(g) out += '</optgroup>'; out += '<optgroup label="'+p[0]+'">'; g = p[0]; }
+      out += '<option value="'+i+'">'+p[1]+'</option>';
+    });
+    return out + '</optgroup>';
+  }
+
+  function calc(it){
+    var p = parseFloat(it.price), r = parseFloat(it.rolls), l = parseFloat(it.len), k = parseInt(it.ply,10);
+    if(!(p>0 && r>0 && l>0 && k>0)) return null;
+    var totalSingle = r * l * k;
+    return {per100: p / totalSingle * 100, perRoll: p / r, total: totalSingle};
+  }
+
+  function fmt(n, d){ return n.toFixed(d).replace(/\.0+$/,""); }
+
+  // アフィリエイト設定：登録後にIDを入れる。空の間は普通の検索リンクになる
+  var AFF = {rakuten:"5a636e66.d976734c.5a636e67.ed31e887", yahooSid:"", yahooPid:""};
+
+  function shopLinks(r){
+    var k = r.it.name.trim();
+    if(k.indexOf("トイレット") < 0) k = "トイレットペーパー " + k;
+    var rak = "https://search.rakuten.co.jp/search/mall/" + encodeURIComponent(k) + "/";
+    if(AFF.rakuten){
+      rak = "https://hb.afl.rakuten.co.jp/ichiba/" + AFF.rakuten + "/?pc=" + encodeURIComponent(rak);
+    }
+    var yah = "https://shopping.yahoo.co.jp/search?p=" + encodeURIComponent(k);
+    if(AFF.yahooSid && AFF.yahooPid){
+      yah = "https://ck.jp.ap.valuecommerce.com/servlet/referral?sid=" + AFF.yahooSid + "&pid=" + AFF.yahooPid + "&vc_url=" + encodeURIComponent(yah);
+    }
+    var hasAff = AFF.rakuten || (AFF.yahooSid && AFF.yahooPid);
+    return '<div class="shop">'+
+      '<a href="'+esc(rak)+'" target="_blank" rel="sponsored noopener">楽天で探す</a>'+
+      '<a href="'+esc(yah)+'" target="_blank" rel="sponsored noopener">Yahoo!で探す</a>'+
+      (hasAff ? '<small>広告を含みます</small>' : '')+
+    '</div>';
+  }
+
+  function renderItems(){
+    var el = document.getElementById("items");
+    el.innerHTML = items.map(function(it, idx){
+      return '<div class="card" data-id="'+it.id+'">'+
+        '<div class="preset"><label>リストから選ぶ（なければ下に手入力）</label><select data-preset="1">'+presetOptions()+'</select></div>'+
+        '<div class="card-top">'+
+          '<div style="flex:1"><label>商品名・店名（任意）</label>'+
+          '<input data-f="name" type="text" placeholder="例：商品'+(idx+1)+'" value="'+esc(it.name)+'"></div>'+
+          '<button class="del" type="button" data-del="'+it.id+'" aria-label="この商品を削除">削除</button>'+
+        '</div>'+
+        '<div class="grid">'+
+          '<div><label>価格（円）</label><input data-f="price" type="number" inputmode="decimal" min="0" value="'+esc(it.price)+'"></div>'+
+          '<div><label>ロール数</label><input data-f="rolls" type="number" inputmode="decimal" min="0" value="'+esc(it.rolls)+'"></div>'+
+          '<div><label>1ロールの長さ（m）</label><input data-f="len" type="number" inputmode="decimal" min="0" value="'+esc(it.len)+'"></div>'+
+          '<div><label>シングル／ダブル</label><select data-f="ply">'+
+            '<option value="1"'+(it.ply==="1"?" selected":"")+'>シングル</option>'+
+            '<option value="2"'+(it.ply==="2"?" selected":"")+'>ダブル</option>'+
+            '<option value="3"'+(it.ply==="3"?" selected":"")+'>3枚重ね</option>'+
+          '</select></div>'+
+        '</div></div>';
+    }).join("");
+  }
+
+  function renderRank(){
+    var rows = [];
+    items.forEach(function(it, idx){
+      var c = calc(it);
+      if(c) rows.push({name: it.name.trim() || ("商品"+(idx+1)), c:c, it:it});
+    });
+    var el = document.getElementById("rank");
+    if(!rows.length){
+      el.innerHTML = '<div class="rank-empty">価格・ロール数・長さを入れると、ここに結果が出ます。</div>';
+      return;
+    }
+    rows.sort(function(a,b){ return a.c.per100 - b.c.per100; });
+    var best = rows[0].c.per100;
+    el.innerHTML = rows.map(function(r, i){
+      var diff = i===0 ? "" : '<div class="diff">最安より+'+fmt((r.c.per100/best-1)*100,0)+'%</div>';
+      var plyLabel = r.it.ply==="1" ? "シングル" : (r.it.ply==="2" ? "ダブル" : "3枚重ね");
+      return '<div class="rank-row'+(i===0?' best':'')+'">'+
+        '<div class="pos">'+(i+1)+'</div>'+
+        '<div><div class="rname">'+esc(r.name)+(i===0?'<span class="badge">最安</span>':'')+'</div>'+
+          '<div class="rmeta">'+esc(r.it.rolls)+'ロール・'+esc(r.it.len)+'m・'+plyLabel+'／1ロール '+fmt(r.c.perRoll,1)+'円</div></div>'+
+        '<div class="rprice"><b>'+fmt(r.c.per100,1)+'</b>円<div class="rmeta">100mあたり</div>'+diff+'</div>'+(i===0 ? shopLinks(r) : '')+
+      '</div>';
+    }).join("");
+  }
+
+  function findItem(id){
+    for(var i=0;i<items.length;i++){ if(items[i].id===id) return items[i]; }
+    return null;
+  }
+
+  document.getElementById("items").addEventListener("input", function(e){
+    var f = e.target.getAttribute("data-f");
+    if(!f) return;
+    var card = e.target.closest(".card");
+    var it = findItem(parseInt(card.getAttribute("data-id"),10));
+    if(!it) return;
+    it[f] = e.target.value;
+    save(); renderRank();
+  });
+  document.getElementById("items").addEventListener("click", function(e){
+    var id = e.target.getAttribute("data-del");
+    if(!id) return;
+    items = items.filter(function(i){ return i.id !== parseInt(id,10); });
+    if(!items.length) items.push(blank());
+    save(); renderItems(); renderRank();
+  });
+  document.getElementById("add").addEventListener("click", function(){
+    items.push(blank());
+    save(); renderItems(); renderRank();
+    var cards = document.querySelectorAll("#items .card");
+    var last = cards[cards.length-1];
+    if(last){ var inp = last.querySelector('input[data-f="price"]'); if(inp) inp.focus(); }
+  });
+
+  document.getElementById("items").addEventListener("change", function(e){
+    if(!e.target.hasAttribute("data-preset") || e.target.value === "") return;
+    var p = PRESETS[parseInt(e.target.value,10)];
+    var it = findItem(parseInt(e.target.closest(".card").getAttribute("data-id"),10));
+    if(!p || !it) return;
+    it.name = p[0]+" "+p[1]; it.rolls = String(p[2]); it.len = String(p[3]); it.ply = String(p[4]);
+    save(); renderItems(); renderRank();
+    var pr = document.querySelector('#items .card[data-id="'+it.id+'"] input[data-f="price"]');
+    if(pr) pr.focus();
+  });
+
+  load(); renderItems(); renderRank();
+})();
+</script>
+<script>
+if("serviceWorker" in navigator){
+  window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+}
+</script>
+</body>
+</html>
